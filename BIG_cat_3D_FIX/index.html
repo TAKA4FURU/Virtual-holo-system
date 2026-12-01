@@ -85,10 +85,12 @@
   #stereoPair iframe { border: 0; height: 100%; background: #000; display: block; }
   #stereoBar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 14px; justify-content: center; align-items: center;
     padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); font: 12px system-ui, sans-serif; color: #ddd; background: rgba(0,0,0,.55);
-    opacity: .0; transition: opacity .3s; }
-  #stereo.showBar #stereoBar { opacity: 1; }
+    opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .3s, visibility 0s .3s; z-index: 2; }
+  #stereo.showBar #stereoBar { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .3s; }
+  /* 左右の画面の上にかぶせる透明な板：タップでボタンを出し入れする（iframeはタップを親に伝えないため） */
+  #stereoTap { position: absolute; inset: 0; z-index: 1; }
   #stereoBar button { font: inherit; color: #fff; background: #333; border: 1px solid #666; border-radius: 8px; padding: 4px 10px; }
-  #rotateMsg { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; color: #fff; font: 18px system-ui, sans-serif; background: #000; }
+  #rotateMsg { position: absolute; inset: 0; z-index: 3; display: none; align-items: center; justify-content: center; color: #fff; font: 18px system-ui, sans-serif; background: #000; }
   @media (orientation: portrait) { body.stereo #rotateMsg { display: flex; } }
   /* 片目用の画面（iframeの中）：操作ボタンなどは出さない */
   body.eye #ui, body.eye #status, body.eye #panel, body.eye #toast, body.eye #camBox, body.eye #start { display: none !important; }
@@ -116,10 +118,12 @@
 </div>
 <div id="toast"></div>
 <div id="stereo">
+  <div id="stereoTap"></div>
   <div id="stereoPair"><iframe id="eyeL" title="左目"></iframe><iframe id="eyeR" title="右目"></iframe></div>
   <div id="stereoBar">
     <label>間隔 <input type="range" id="sepR" min="4" max="8" step=".1"> <span id="sepV"></span>cm</label>
     <label>立体の強さ <input type="range" id="eyeR2" min="0" max="60" step="1"> <span id="eyeV"></span></label>
+    <button id="stereoRecenter">水平リセット</button>
     <button id="stereoExit">3D表示をやめる</button>
   </div>
   <div id="rotateMsg">iPhoneを横向きにしてください</div>
@@ -907,7 +911,9 @@
     setTimeout(go, 200);
   }
   let exiting = false;
-  function flashBar() { $('stereo').classList.add('showBar'); clearTimeout(barTimer); barTimer = setTimeout(() => $('stereo').classList.remove('showBar'), 3000); }
+  // 3D表示中：画面をタップするとボタンを出す／もう一度タップで隠す（触らなければ5秒で隠れる）
+  function flashBar() { $('stereo').classList.add('showBar'); clearTimeout(barTimer); barTimer = setTimeout(() => $('stereo').classList.remove('showBar'), 5000); }
+  function toggleBar() { if ($('stereo').classList.contains('showBar')) { clearTimeout(barTimer); $('stereo').classList.remove('showBar'); } else flashBar(); }
   if (!EYE) {
     // 3D表示：今の設定を覚えて、軽い「3D表示用の親ページ」に移る（今の画面の絵や顔認識のメモリを持ち越さないため）
     $('stereoBtn').addEventListener('click', () => {
@@ -916,7 +922,9 @@
       location.href = location.href.split('#')[0].split('?')[0] + '?stereo=1';
     });
     $('stereoExit').addEventListener('click', stopStereo);
-    $('stereo').addEventListener('pointerdown', flashBar);
+    $('stereoTap').addEventListener('pointerdown', toggleBar);
+    $('stereoBar').addEventListener('pointerdown', flashBar);                     // ボタンやスライダーを触っている間は隠さない
+    $('stereoRecenter').addEventListener('click', () => { $('recenter').click(); });
     $('sepR').addEventListener('input', e => { ST.sepCm = +e.target.value; layoutStereo(); });
     $('eyeR2').addEventListener('input', e => { ST.eye = +e.target.value; layoutStereo(); });
     addEventListener('resize', () => { if (stereoOn) layoutStereo(); });
